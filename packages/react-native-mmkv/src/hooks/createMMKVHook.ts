@@ -1,8 +1,15 @@
-import { useCallback, useSyncExternalStore } from 'react'
+import { useCallback, useRef, useSyncExternalStore } from 'react'
 import { getDefaultMMKVInstance } from '../createMMKV/getDefaultMMKVInstance'
 import type { MMKV } from '../specs/MMKV.nitro'
+import { subscribeMMKVKey } from './mmkvStore'
 
 const getServerSnapshot = () => undefined
+
+interface CachedSnapshot<T> {
+  mmkv: MMKV
+  key: string
+  value: T
+}
 
 export function createMMKVHook<
   T extends (boolean | number | string | ArrayBufferLike) | undefined,
@@ -15,19 +22,42 @@ export function createMMKVHook<
   ): [value: T, setValue: (value: TSetAction) => void] => {
     const mmkv = instance ?? getDefaultMMKVInstance()
 
+    // `useSyncExternalStore` requires `getSnapshot` to return a cached value:
+    // calling a native getter (e.g. `getBuffer`) on every check returns a fresh
+    // ArrayBuffer each time, which React treats as a changed snapshot and
+    // re-renders in a loop ("The result of getSnapshot should be cached").
+    const snapshotCache = useRef<CachedSnapshot<T> | null>(null)
+
+    const getSnapshot = useCallback((): T => {
+      const cached = snapshotCache.current
+      if (cached != null && cached.mmkv === mmkv && cached.key === key) {
+        return cached.value
+      }
+      const value = getter(mmkv, key)
+      snapshotCache.current = { mmkv, key, value }
+      return value
+    }, [key, mmkv])
+
+    const subscribe = useCallback(
+      (onStoreChange: () => void) => {
+        // The snapshot from the render phase may predate a write that raced
+        // with listener setup. Drop it so React's post-subscription snapshot
+        // check re-reads the current value.
+        snapshotCache.current = null
+        return subscribeMMKVKey(mmkv, key, () => {
+          // The watched key changed (or the app returned to the foreground and
+          // external writers may have touched it); force a fresh read on the
+          // next `getSnapshot` call.
+          snapshotCache.current = null
+          onStoreChange()
+        })
+      },
+      [mmkv, key]
+    )
+
     const value = useSyncExternalStore(
-      useCallback(
-        (onStoreChange: () => void) => {
-          const listener = mmkv.addOnValueChangedListener((changedKey) => {
-            if (changedKey === key) {
-              onStoreChange()
-            }
-          })
-          return () => listener.remove()
-        },
-        [key, mmkv]
-      ),
-      useCallback(() => getter(mmkv, key), [key, mmkv]),
+      subscribe,
+      getSnapshot,
       // There's no storage on the server, so a value is unset there, and while
       // the browser hydrates the server's HTML. React only calls this then, so
       // it never runs on native. Every getter returns `undefined` for an unset

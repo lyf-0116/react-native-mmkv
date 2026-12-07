@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { MMKV } from '../specs/MMKV.nitro'
 import { getDefaultMMKVInstance } from '../createMMKV/getDefaultMMKVInstance'
+import { addMMKVValueListener } from './mmkvStore'
 
 /**
  * Listen for changes in the given MMKV storage instance.
@@ -25,9 +26,8 @@ export function useMMKVListener(
   const mmkv = instance ?? getDefaultMMKVInstance()
 
   useEffect(() => {
-    const listener = mmkv.addOnValueChangedListener((changedKey) => {
+    return addMMKVValueListener(mmkv, (changedKey) => {
       ref.current(changedKey)
     })
-    return () => listener.remove()
   }, [mmkv])
 }

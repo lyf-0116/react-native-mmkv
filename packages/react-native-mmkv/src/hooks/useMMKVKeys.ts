@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useCallback, useSyncExternalStore } from 'react'
 import type { MMKV } from '../specs/MMKV.nitro'
 import { getDefaultMMKVInstance } from '../createMMKV/getDefaultMMKVInstance'
-import { useMMKVListener } from './useMMKVListener'
+import { getMMKVKeysSnapshot, subscribeMMKVKeys } from './mmkvStore'
+
+const SERVER_KEYS: readonly string[] = []
 
 /**
  * Get a list of all keys that exist in the given MMKV {@linkcode instance}.
@@ -15,22 +17,16 @@ import { useMMKVListener } from './useMMKVListener'
  */
 export function useMMKVKeys(instance?: MMKV): string[] {
   const mmkv = instance ?? getDefaultMMKVInstance()
-  const [allKeys, setKeys] = useState<string[]>(() => mmkv.getAllKeys())
 
-  useMMKVListener((key) => {
-    // a key changed
-    setKeys((keys) => {
-      const currentlyHasKey = keys.includes(key)
-      const hasKey = mmkv.contains(key)
-      if (hasKey !== currentlyHasKey) {
-        // Re-fetch the keys from native
-        return mmkv.getAllKeys()
-      } else {
-        // We are up-to-date.
-        return keys
-      }
-    })
-  }, mmkv)
+  const getSnapshot = useCallback(() => getMMKVKeysSnapshot(mmkv), [mmkv])
+  const subscribe = useCallback(
+    (onStoreChange: () => void) => subscribeMMKVKeys(mmkv, onStoreChange),
+    [mmkv]
+  )
 
-  return allKeys
+  return useSyncExternalStore(
+    subscribe,
+    getSnapshot,
+    () => SERVER_KEYS as string[]
+  )
 }
