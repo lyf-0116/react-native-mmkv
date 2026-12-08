@@ -8,6 +8,20 @@ export type {
 
 // The create function
 export { createMMKV } from './createMMKV/createMMKV'
+export {
+  createMMKVRegistry,
+  mmkvRegistry,
+  MMKVCoordinationError,
+} from './createMMKV/mmkvRegistry'
+export type {
+  MMKVStorageInspection,
+  MMKVStorageEntry,
+} from './createMMKV/mmkvRegistry'
+export {
+  clearMMKVOperationLog,
+  getMMKVOperationLog,
+} from './createMMKV/mmkvOperationLog'
+export type { MMKVOperationRecord } from './createMMKV/mmkvOperationLog'
 
 // Exists + Delete
 export { existsMMKV } from './existsMMKV/existsMMKV'

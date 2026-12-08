@@ -4,6 +4,7 @@ import type { MMKVPlatformContext } from './specs/MMKVPlatformContext.nitro'
 
 let factory: MMKVFactory | undefined
 let platformContext: MMKVPlatformContext | undefined
+let baseDirectory: string | undefined
 
 export function getPlatformContext(): MMKVPlatformContext {
   if (platformContext == null) {
@@ -20,9 +21,13 @@ export function getMMKVFactory(): MMKVFactory {
     // Lazy-init the factory HybridObject
     factory = NitroModules.createHybridObject<MMKVFactory>('MMKVFactory')
     const context = getPlatformContext()
-    const baseDirectory = context.getBaseDirectory()
+    baseDirectory = context.getBaseDirectory()
     factory.initializeMMKV(baseDirectory)
   }
 
   return factory
+}
+
+export function getMMKVBaseDirectory(): string | undefined {
+  return baseDirectory
 }

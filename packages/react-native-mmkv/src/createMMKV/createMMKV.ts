@@ -5,18 +5,31 @@ import { addMemoryWarningListener } from '../addMemoryWarningListener/addMemoryW
 import { addContentChangedListener } from '../addContentChangedListener/addContentChangedListener'
 import { isTest } from '../isTest'
 import { createMockMMKV } from './createMockMMKV'
-import { getMMKVFactory, getPlatformContext } from '../getMMKVFactory'
+import {
+  getMMKVFactory,
+  getMMKVBaseDirectory,
+  getPlatformContext,
+} from '../getMMKVFactory'
+import { DEFAULT_MMKV_INSTANCE_ID } from './mmkvIdentity'
+import { mmkvRegistry } from './mmkvRegistry'
+
+const lifecycleListenersAttached = new WeakSet<MMKV>()
 
 export function createMMKV(configuration?: Configuration): MMKV {
   if (isTest()) {
     // In a test environment, we mock the MMKV instance.
-    return createMockMMKV(configuration)
+    return mmkvRegistry.open(
+      configuration ?? { id: DEFAULT_MMKV_INSTANCE_ID },
+      { createBackend: createMockMMKV }
+    )
   }
 
   const factory = getMMKVFactory()
 
   // Pre-parse the config
-  let config = configuration ?? { id: factory.defaultMMKVInstanceId }
+  const config: Configuration = {
+    ...(configuration ?? { id: factory.defaultMMKVInstanceId }),
+  }
 
   if (Platform.OS === 'ios') {
     if (config.path == null) {
@@ -30,11 +43,15 @@ export function createMMKV(configuration?: Configuration): MMKV {
     }
   }
 
-  // Creates the C++ MMKV HybridObject
-  const mmkv = factory.createMMKV(config)
-  // Add a hook that trims the storage when we get a memory warning
-  addMemoryWarningListener(mmkv)
-  // Check for updates from app extensions/App Clips/background services when the app becomes active
-  addContentChangedListener(mmkv)
+  const mmkv = mmkvRegistry.open(config, {
+    baseDirectory: getMMKVBaseDirectory(),
+    createBackend: (resolvedConfig) => factory.createMMKV(resolvedConfig),
+  })
+
+  if (!lifecycleListenersAttached.has(mmkv)) {
+    addMemoryWarningListener(mmkv)
+    addContentChangedListener(mmkv)
+    lifecycleListenersAttached.add(mmkv)
+  }
   return mmkv
 }

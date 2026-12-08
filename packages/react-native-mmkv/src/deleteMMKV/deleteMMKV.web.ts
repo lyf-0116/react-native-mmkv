@@ -2,6 +2,7 @@ import {
   getLocalStorage,
   LOCAL_STORAGE_KEY_WILDCARD,
 } from '../web/getLocalStorage'
+import { mmkvRegistry } from '../createMMKV/mmkvRegistry'
 
 export function deleteMMKV(id: string): boolean {
   const storage = getLocalStorage()
@@ -14,6 +15,9 @@ export function deleteMMKV(id: string): boolean {
       storage.removeItem(key)
       wasRemoved = true
     }
+  }
+  if (wasRemoved) {
+    mmkvRegistry.deleteStorageById(id)
   }
 
   return wasRemoved

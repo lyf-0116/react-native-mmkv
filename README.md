@@ -197,6 +197,37 @@ storage.encrypt('hunter2again', 'AES-256')
 storage.decrypt()
 ```
 
+#### Key rotation and multiple pages
+
+Rotate an existing store on its current handle instead of deleting and recreating it:
+
+```ts
+storage.encrypt('new-16-byte-key', 'AES-128')
+```
+
+When `useMMKV(configuration)` receives a changed `encryptionKey` or `encryptionType` for the same `id` and `path`, the hook performs this re-key on the existing canonical instance and keeps all values readable with the new key. The `Configuration` object shape and the existing configuration equality checks are unchanged.
+
+`createMMKV` coordinates handles by the physical storage identity (`path` + `id`) inside the JavaScript runtime. Repeated opens from different screens/pages share one authoritative registry entry and key version. A configuration carrying a key fingerprint from an older key version is treated as a stale opener and does not roll the active store back; an explicit `encrypt(...)` call remains the authoritative rotation action. The default `createMMKV()` path and `getDefaultMMKVInstance()` continue to use `mmkv.default`.
+
+For post-incident alignment, the registry keeps a bounded operation audit without recording key material or values:
+
+```ts
+import { getMMKVOperationLog, mmkvRegistry } from 'react-native-mmkv'
+
+console.log(mmkvRegistry.inspect())
+console.log(getMMKVOperationLog())
+```
+
+Each record contains the storage identity, instance/handle identity, key version and key fingerprint, operation, optional logical key, outcome, and duration. `mmkvRegistry.inspect()` compares tracked keys with `getAllKeys()` from the final storage content and reports missing/extra keys.
+
+The Web preview stores versioned keyed envelopes in `localStorage` and supports the same rotation/reopen flow. Native iOS/Android builds continue to use MMKV Core's AES encryption.
+
+The deterministic 500-round mixed read/write soak and latency budget can be run with:
+
+```sh
+bun run --cwd packages/react-native-mmkv bench:key-rotation
+```
+
 ### Buffers
 
 ```ts

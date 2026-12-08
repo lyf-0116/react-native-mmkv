@@ -39,7 +39,8 @@
     "specs": "tsc && nitrogen --logLevel=\"debug\"",
     "build": "tsc --noEmit false",
     "release": "release-it",
-    "test": "jest"
+    "test": "jest",
+    "bench:key-rotation": "bun scripts/key-rotation-benchmark.ts"
   },
   "keywords": [
     "react-native",

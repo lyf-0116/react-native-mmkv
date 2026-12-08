@@ -3,6 +3,10 @@ import type { MMKV } from '../specs/MMKV.nitro'
 import type { Configuration } from '../specs/MMKVFactory.nitro'
 import { getDefaultMMKVInstance } from '../createMMKV/getDefaultMMKVInstance'
 import { createMMKV } from '../createMMKV/createMMKV'
+import {
+  keyDescriptorsEqual,
+  resolveKeyDescriptor,
+} from '../createMMKV/mmkvIdentity'
 
 function isConfigurationEqual(
   left?: Configuration,
@@ -41,8 +45,36 @@ export function useMMKV(configuration?: Configuration): MMKV {
     instance.current == null ||
     !isConfigurationEqual(lastConfiguration.current, configuration)
   ) {
+    const previousConfiguration = lastConfiguration.current
+    const currentInstance = instance.current
+    const sameStorageIdentity =
+      previousConfiguration != null &&
+      previousConfiguration.id === configuration.id &&
+      previousConfiguration.path === configuration.path
+    const keyDescriptorChanged =
+      previousConfiguration != null &&
+      !keyDescriptorsEqual(
+        resolveKeyDescriptor(previousConfiguration),
+        resolveKeyDescriptor(configuration)
+      )
+
+    if (
+      sameStorageIdentity &&
+      keyDescriptorChanged &&
+      currentInstance != null
+    ) {
+      const nextKey = resolveKeyDescriptor(configuration)
+      if (!nextKey.hasKey) {
+        currentInstance.decrypt()
+      } else if (nextKey.encryptionKey != null) {
+        currentInstance.encrypt(nextKey.encryptionKey, nextKey.encryptionType)
+      }
+      instance.current = currentInstance
+    } else {
+      instance.current = createMMKV(configuration)
+    }
+
     lastConfiguration.current = configuration
-    instance.current = createMMKV(configuration)
   }
 
   return instance.current

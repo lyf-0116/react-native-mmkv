@@ -9,6 +9,7 @@ export function createMockMMKV(
 ): MMKV {
   const storage = new Map<string, string | boolean | number | ArrayBuffer>()
   const listeners = new Set<(key: string) => void>()
+  let encryptionKey = config.encryptionKey
 
   const notifyListeners = (key: string) => {
     listeners.forEach((listener) => {
@@ -29,7 +30,9 @@ export function createMockMMKV(
       return JSON.stringify(storage).length
     },
     isReadOnly: false,
-    isEncrypted: false,
+    get isEncrypted(): boolean {
+      return encryptionKey != null && encryptionKey.length > 0
+    },
     clearAll: () => {
       const keysBefore = storage.keys()
       storage.clear()
@@ -68,14 +71,18 @@ export function createMockMMKV(
     },
     getAllKeys: () => Array.from(storage.keys()),
     contains: (key) => storage.has(key),
-    recrypt: () => {
-      console.warn('Encryption is not supported in mocked MMKV instances!')
+    recrypt: (key) => {
+      if (key == null) {
+        encryptionKey = undefined
+      } else {
+        encryptionKey = key
+      }
     },
-    encrypt: () => {
-      console.warn('Encryption is not supported in mocked MMKV instances!')
+    encrypt: (key: string) => {
+      encryptionKey = key
     },
     decrypt: () => {
-      console.warn('Encryption is not supported in mocked MMKV instances!')
+      encryptionKey = undefined
     },
     trim: () => {
       // no-op
